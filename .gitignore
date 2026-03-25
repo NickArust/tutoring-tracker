@@ -1,0 +1,6 @@
+node_modules/
+data/
+*.csv
+*.db
+*:Zone.Identifier
+npm-debug.log*

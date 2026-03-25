@@ -1,0 +1,9 @@
+<%- include("partials/header", { title: "Error", currentPath: "" }) %>
+
+<section class="card">
+  <h2>Something went wrong</h2>
+  <p>The app hit an unexpected error while loading this page.</p>
+  <pre class="error-block"><%= error.message %></pre>
+</section>
+
+<%- include("partials/footer") %>

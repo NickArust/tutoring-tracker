@@ -1,0 +1,180 @@
+<%- include("partials/header", { title: "Dashboard", currentPath: "/dashboard" }) %>
+
+<section class="section-header">
+  <div>
+    <p class="eyebrow">Dashboard</p>
+    <h2>Money in, money owed, and client statements</h2>
+    <p>Filter by month or a custom date range, choose a client, and use the result as a screenshot-ready billing summary.</p>
+  </div>
+
+  <form action="/dashboard" method="get" class="inline-filter">
+    <label>
+      <span>Month</span>
+      <input type="month" name="month" value="<%= month %>" />
+    </label>
+    <label>
+      <span>Client</span>
+      <select name="clientId">
+        <option value="">All clients</option>
+        <% clients.forEach((client) => { %>
+          <option value="<%= client.id %>" <%= selectedClient && selectedClient.id === client.id ? "selected" : "" %>>
+            <%= client.name %><%= client.active ? "" : " (inactive)" %>
+          </option>
+        <% }) %>
+      </select>
+    </label>
+    <label>
+      <span>Start date</span>
+      <input type="date" name="startDate" value="<%= startDate %>" />
+    </label>
+    <label>
+      <span>End date</span>
+      <input type="date" name="endDate" value="<%= endDate %>" />
+    </label>
+    <button type="submit">Apply filters</button>
+  </form>
+</section>
+
+<% if (typeof success !== "undefined" && success) { %>
+  <div class="alert success"><%= success %></div>
+<% } %>
+
+<section class="metric-grid">
+  <article class="metric-card">
+    <p>Total charged</p>
+    <h3>$<%= toMoney(summary.totalCharged) %></h3>
+    <span>For <%= rangeLabel %></span>
+  </article>
+  <article class="metric-card">
+    <p>Total collected</p>
+    <h3>$<%= toMoney(summary.totalCollected) %></h3>
+    <span>Marked paid</span>
+  </article>
+  <article class="metric-card">
+    <p>Total outstanding</p>
+    <h3>$<%= toMoney(summary.totalOutstanding) %></h3>
+    <span>Still owed</span>
+  </article>
+  <article class="metric-card">
+    <p>Sessions logged</p>
+    <h3><%= summary.sessionCount %></h3>
+    <span>Within filter</span>
+  </article>
+</section>
+
+<div class="content-grid dashboard-layout">
+  <section class="card">
+    <div class="stacked-header">
+      <h3>Balances by client</h3>
+      <p>Use this to see who owes you money this month.</p>
+    </div>
+
+    <% if (!balances.length) { %>
+      <p class="empty-state">No clients yet.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>Sessions</th>
+              <th>Charged</th>
+              <th>Owed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% balances.forEach((balance) => { %>
+              <tr class="<%= selectedClient && selectedClient.id === balance.id ? 'selected-row' : '' %>">
+                <td><%= balance.name %></td>
+                <td><%= balance.sessionCount %></td>
+                <td>$<%= toMoney(balance.totalCharged) %></td>
+                <td>$<%= toMoney(balance.totalOwed) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="card statement-card">
+    <div class="stacked-header">
+      <div>
+        <h3>Client statement</h3>
+        <p>
+          <% if (selectedClient) { %>
+            <%= selectedClient.name %> for <%= rangeLabel %>
+          <% } else { %>
+            Choose a client above to generate a screenshot-friendly summary.
+          <% } %>
+        </p>
+      </div>
+      <% if (selectedClient) { %>
+        <div class="statement-total">
+          <span>Amount owed</span>
+          <strong>$<%= toMoney(selectedClientTotals.totalOwed) %></strong>
+        </div>
+      <% } %>
+    </div>
+
+    <% if (!selectedClient) { %>
+      <p class="empty-state">Pick a client to view their detailed sessions and monthly total.</p>
+    <% } else if (!clientSessions.length) { %>
+      <p class="empty-state">No sessions found for this client in the selected range.</p>
+    <% } else { %>
+      <div class="statement-summary">
+        <div>
+          <span>Total charged</span>
+          <strong>$<%= toMoney(selectedClientTotals.totalCharged) %></strong>
+        </div>
+        <div>
+          <span>Total owed</span>
+          <strong>$<%= toMoney(selectedClientTotals.totalOwed) %></strong>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Client</th>
+              <th>Hours</th>
+              <th>Rate</th>
+              <th>Charged</th>
+              <th>Paid</th>
+              <th>Owed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% clientSessions.forEach((session) => { %>
+              <tr>
+                <td><%= session.sessionDate %></td>
+                <td><%= session.clientName %></td>
+                <td><%= Number(session.hours).toFixed(2) %></td>
+                <td>$<%= toMoney(session.hourlyRate) %></td>
+                <td>$<%= toMoney(session.amountCharged) %></td>
+                <td>
+                  <form action="/sessions/<%= session.id %>/payment" method="post" class="inline-action">
+                    <input type="hidden" name="paid" value="<%= session.paid ? 0 : 1 %>" />
+                      <input
+                      type="hidden"
+                      name="returnTo"
+                      value="/dashboard?month=<%= month %><%= startDate ? `&startDate=${startDate}` : '' %><%= endDate ? `&endDate=${endDate}` : '' %>&clientId=<%= selectedClient.id %>"
+                    />
+                    <button type="submit" class="status-button <%= session.paid ? 'is-paid' : 'is-unpaid' %>">
+                      <%= session.paid ? "Paid" : "Unpaid" %>
+                    </button>
+                  </form>
+                </td>
+                <td>$<%= toMoney(session.amountOwed) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<%- include("partials/footer") %>

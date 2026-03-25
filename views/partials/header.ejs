@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %> | Tutoring Tracker</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <aside class="sidebar">
+        <div>
+          <p class="eyebrow">Tutoring Tracker</p>
+          <h1>Billing and session logging</h1>
+          <p class="lede">
+            Track clients, log tutoring sessions fast, and keep a clean view of
+            what each family owes.
+          </p>
+        </div>
+
+        <nav class="nav">
+          <a href="/dashboard" class="<%= currentPath === '/dashboard' ? 'active' : '' %>">Dashboard</a>
+          <a href="/calendar" class="<%= currentPath === '/calendar' ? 'active' : '' %>">Calendar</a>
+          <a href="/sessions/new" class="<%= currentPath === '/sessions/new' ? 'active' : '' %>">New Session</a>
+          <a href="/sessions" class="<%= currentPath === '/sessions' ? 'active' : '' %>">Sessions</a>
+          <a href="/clients" class="<%= currentPath === '/clients' ? 'active' : '' %>">Client Intake</a>
+        </nav>
+      </aside>
+
+      <main class="main-content">

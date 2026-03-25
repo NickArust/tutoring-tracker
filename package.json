@@ -1,0 +1,15 @@
+{
+  "name": "tutoring-tracker",
+  "version": "1.0.0",
+  "description": "Local tutoring tracker for client intake, session logging, and payment dashboarding.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "import:csv": "node scripts/import-csv.js"
+  },
+  "dependencies": {
+    "ejs": "^5.0.1",
+    "express": "^5.2.1",
+    "sqlite3": "^5.1.7"
+  }
+}

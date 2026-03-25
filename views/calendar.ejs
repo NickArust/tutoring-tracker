@@ -1,0 +1,104 @@
+<%- include("partials/header", { title: "Calendar", currentPath: "/calendar" }) %>
+
+<section class="section-header">
+  <div>
+    <p class="eyebrow">Calendar</p>
+    <h2>View tutoring sessions by day</h2>
+    <p>Scan a month or a custom date range visually, filter by client, and click into edits from the session chips.</p>
+  </div>
+
+  <form action="/calendar" method="get" class="inline-filter">
+    <label>
+      <span>Month</span>
+      <input type="month" name="month" value="<%= month %>" />
+    </label>
+    <label>
+      <span>Client</span>
+      <select name="clientId">
+        <option value="">All clients</option>
+        <% clients.forEach((client) => { %>
+          <option value="<%= client.id %>" <%= selectedClientId === client.id ? "selected" : "" %>>
+            <%= client.name %><%= client.active ? "" : " (inactive)" %>
+          </option>
+        <% }) %>
+      </select>
+    </label>
+    <label>
+      <span>Start date</span>
+      <input type="date" name="startDate" value="<%= startDate %>" />
+    </label>
+    <label>
+      <span>End date</span>
+      <input type="date" name="endDate" value="<%= endDate %>" />
+    </label>
+    <button type="submit">Apply filters</button>
+  </form>
+</section>
+
+<% if (typeof success !== "undefined" && success) { %>
+  <div class="alert success"><%= success %></div>
+<% } %>
+
+<% if (typeof error !== "undefined" && error) { %>
+  <div class="alert error"><%= error %></div>
+<% } %>
+
+<section class="card">
+  <div class="calendar-toolbar">
+    <% if (!usingCustomRange) { %>
+      <a href="/calendar?month=<%= previousMonth %><%= selectedClientId ? `&clientId=${selectedClientId}` : '' %>" class="text-link-button">Previous</a>
+    <% } else { %>
+      <span></span>
+    <% } %>
+    <h3><%= rangeLabel %></h3>
+    <% if (!usingCustomRange) { %>
+      <a href="/calendar?month=<%= nextMonth %><%= selectedClientId ? `&clientId=${selectedClientId}` : '' %>" class="text-link-button">Next</a>
+    <% } else { %>
+      <span></span>
+    <% } %>
+  </div>
+
+  <% if (!calendarMonths.some((monthBlock) => monthBlock.weeks.some((week) => week.some((cell) => cell && cell.sessions.length)))) { %>
+    <p class="empty-state">No sessions found for this month and filter.</p>
+  <% } %>
+
+  <% calendarMonths.forEach((monthBlock) => { %>
+    <div class="calendar-block">
+      <h4 class="calendar-month-label"><%= monthBlock.month %></h4>
+      <div class="calendar-grid calendar-days">
+        <div>Sun</div>
+        <div>Mon</div>
+        <div>Tue</div>
+        <div>Wed</div>
+        <div>Thu</div>
+        <div>Fri</div>
+        <div>Sat</div>
+      </div>
+
+      <% monthBlock.weeks.forEach((week) => { %>
+        <div class="calendar-grid">
+          <% week.forEach((cell) => { %>
+            <% if (!cell) { %>
+              <div class="calendar-cell empty"></div>
+            <% } else { %>
+              <div class="calendar-cell">
+                <div class="calendar-date"><%= cell.day %></div>
+                <div class="calendar-events">
+                  <% cell.sessions.forEach((session) => { %>
+                    <a href="/sessions/<%= session.id %>/edit" class="calendar-session <%= session.paid ? 'is-paid' : 'is-unpaid' %>">
+                      <strong><%= session.clientName %></strong>
+                      <span><%= Number(session.hours).toFixed(2) %> hr</span>
+                      <span>$<%= toMoney(session.amountCharged) %></span>
+                    </a>
+                  <% }) %>
+                </div>
+              </div>
+            <% } %>
+          <% }) %>
+        </div>
+      <% }) %>
+    </div>
+  <% }) %>
+</section>
+
+<%- include("partials/footer") %>

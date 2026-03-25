@@ -1,0 +1,120 @@
+<%- include("partials/header", { title: "Edit Session", currentPath: "/sessions" }) %>
+
+<section class="section-header">
+  <div>
+    <p class="eyebrow">Edit Session</p>
+    <h2>Correct a tutoring session</h2>
+    <p>Update the client, date, hours, rate, and paid status. The billing totals recalculate automatically.</p>
+  </div>
+</section>
+
+<% if (typeof success !== "undefined" && success) { %>
+  <div class="alert success"><%= success %></div>
+<% } %>
+
+<% if (typeof error !== "undefined" && error) { %>
+  <div class="alert error"><%= error %></div>
+<% } %>
+
+<section class="card">
+  <form action="/sessions/<%= session.id %>/edit" method="post" class="form-grid" id="session-edit-form">
+    <label>
+      <span>Client</span>
+      <select name="clientId" id="clientId" required>
+        <% clients.forEach((client) => { %>
+          <option
+            value="<%= client.id %>"
+            data-rate="<%= client.hourlyRate %>"
+            <%= session.clientId === client.id ? "selected" : "" %>
+          >
+            <%= client.name %><%= client.active ? "" : " (inactive)" %>
+          </option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label>
+      <span>Date tutored</span>
+      <input type="date" name="sessionDate" value="<%= session.sessionDate %>" required />
+    </label>
+
+    <label>
+      <span>Hours tutored</span>
+      <input type="number" id="hours" name="hours" min="0.25" step="0.25" value="<%= session.hours %>" required />
+    </label>
+
+    <label>
+      <span>Hourly rate</span>
+      <div class="currency-input">
+        <span>$</span>
+        <input type="number" id="hourlyRate" name="hourlyRate" min="0" step="0.01" value="<%= session.hourlyRate %>" required />
+      </div>
+    </label>
+
+    <label>
+      <span>Paid status</span>
+      <select name="paid" id="paid" required>
+        <option value="0" <%= session.paid ? "" : "selected" %>>Not paid yet</option>
+        <option value="1" <%= session.paid ? "selected" : "" %>>Already paid</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Total amount charged</span>
+      <div class="currency-input readonly">
+        <span>$</span>
+        <input type="text" id="amountChargedDisplay" value="<%= Number(session.amountCharged).toFixed(2) %>" readonly />
+      </div>
+    </label>
+
+    <label>
+      <span>Amount owed</span>
+      <div class="currency-input readonly">
+        <span>$</span>
+        <input type="text" id="amountOwedDisplay" value="<%= Number(session.amountOwed).toFixed(2) %>" readonly />
+      </div>
+    </label>
+
+    <div class="form-actions">
+      <button type="submit">Save changes</button>
+      <a href="/sessions" class="text-link-button">Back to sessions</a>
+    </div>
+  </form>
+</section>
+
+<script>
+  const clientSelect = document.getElementById("clientId");
+  const hoursInput = document.getElementById("hours");
+  const rateInput = document.getElementById("hourlyRate");
+  const paidSelect = document.getElementById("paid");
+  const chargedDisplay = document.getElementById("amountChargedDisplay");
+  const owedDisplay = document.getElementById("amountOwedDisplay");
+
+  const formatMoney = (value) => Number(value || 0).toFixed(2);
+
+  const updateTotals = () => {
+    const hours = Number.parseFloat(hoursInput.value || "0");
+    const rate = Number.parseFloat(rateInput.value || "0");
+    const charged = rate * hours;
+    const paid = paidSelect.value === "1";
+
+    chargedDisplay.value = formatMoney(charged);
+    owedDisplay.value = paid ? "0.00" : formatMoney(charged);
+  };
+
+  const syncRateFromClient = () => {
+    const option = clientSelect.options[clientSelect.selectedIndex];
+    if (option && option.dataset.rate) {
+      rateInput.value = formatMoney(option.dataset.rate);
+      updateTotals();
+    }
+  };
+
+  clientSelect.addEventListener("change", syncRateFromClient);
+  hoursInput.addEventListener("input", updateTotals);
+  rateInput.addEventListener("input", updateTotals);
+  paidSelect.addEventListener("change", updateTotals);
+  updateTotals();
+</script>
+
+<%- include("partials/footer") %>

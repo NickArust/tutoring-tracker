@@ -1,0 +1,116 @@
+<%- include("partials/header", { title: "New Session", currentPath: "/sessions/new" }) %>
+
+<section class="section-header">
+  <div>
+    <p class="eyebrow">Session Form</p>
+    <h2>Log a tutoring session</h2>
+    <p>Choose the client, enter the date and duration, and the app fills in the billing math.</p>
+  </div>
+</section>
+
+<% if (typeof success !== "undefined" && success) { %>
+  <div class="alert success"><%= success %></div>
+<% } %>
+
+<% if (typeof error !== "undefined" && error) { %>
+  <div class="alert error"><%= error %></div>
+<% } %>
+
+<section class="card">
+  <% if (!clients.length) { %>
+    <p class="empty-state">
+      Add at least one client before logging sessions.
+      <a href="/clients">Go to client intake.</a>
+    </p>
+  <% } else { %>
+    <form action="/sessions" method="post" class="form-grid" id="session-form">
+      <label>
+        <span>Client</span>
+        <select name="clientId" id="clientId" required>
+          <option value="">Select a client</option>
+          <% clients.forEach((client) => { %>
+            <option value="<%= client.id %>" data-rate="<%= client.hourlyRate %>">
+              <%= client.name %>
+            </option>
+          <% }) %>
+        </select>
+      </label>
+
+      <label>
+        <span>Date tutored</span>
+        <input type="date" name="sessionDate" value="<%= defaults.sessionDate %>" required />
+      </label>
+
+      <label>
+        <span>Hours tutored</span>
+        <input type="number" id="hours" name="hours" min="0.25" step="0.25" value="<%= defaults.hours %>" required />
+      </label>
+
+      <label>
+        <span>Rate charged</span>
+        <div class="currency-input readonly">
+          <span>$</span>
+          <input type="text" id="hourlyRateDisplay" value="0.00" readonly />
+        </div>
+      </label>
+
+      <label>
+        <span>Total amount charged</span>
+        <div class="currency-input readonly">
+          <span>$</span>
+          <input type="text" id="amountChargedDisplay" value="0.00" readonly />
+        </div>
+      </label>
+
+      <label>
+        <span>Paid status</span>
+        <select name="paid" id="paid" required>
+          <option value="0">Not paid yet</option>
+          <option value="1">Already paid</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Amount owed</span>
+        <div class="currency-input readonly">
+          <span>$</span>
+          <input type="text" id="amountOwedDisplay" value="0.00" readonly />
+        </div>
+      </label>
+
+      <button type="submit">Save tutoring session</button>
+    </form>
+  <% } %>
+</section>
+
+<script>
+  const clientSelect = document.getElementById("clientId");
+  const hoursInput = document.getElementById("hours");
+  const paidSelect = document.getElementById("paid");
+  const rateDisplay = document.getElementById("hourlyRateDisplay");
+  const chargedDisplay = document.getElementById("amountChargedDisplay");
+  const owedDisplay = document.getElementById("amountOwedDisplay");
+
+  if (clientSelect) {
+    const formatMoney = (value) => Number(value || 0).toFixed(2);
+
+    const updateTotals = () => {
+      const selectedOption = clientSelect.options[clientSelect.selectedIndex];
+      const rate = Number.parseFloat(selectedOption?.dataset?.rate || "0");
+      const hours = Number.parseFloat(hoursInput.value || "0");
+      const charged = rate * hours;
+      const paid = paidSelect.value === "1";
+
+      rateDisplay.value = formatMoney(rate);
+      chargedDisplay.value = formatMoney(charged);
+      owedDisplay.value = paid ? "0.00" : formatMoney(charged);
+    };
+
+    clientSelect.addEventListener("change", updateTotals);
+    hoursInput.addEventListener("input", updateTotals);
+    paidSelect.addEventListener("change", updateTotals);
+    updateTotals();
+  }
+</script>
+
+<%- include("partials/footer") %>

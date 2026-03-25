@@ -1,0 +1,12 @@
+Node.js >= 18
+npm >= 9
+
+Install project dependencies with:
+npm install
+
+Start the app with:
+npm start
+
+The full dependency list is managed in:
+package.json
+package-lock.json

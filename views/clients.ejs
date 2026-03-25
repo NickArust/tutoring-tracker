@@ -1,0 +1,127 @@
+<%- include("partials/header", { title: "Client Intake", currentPath: "/clients" }) %>
+
+<%
+  const safeActiveClients = typeof activeClients !== "undefined" ? activeClients : [];
+  const safeInactiveClients = typeof inactiveClients !== "undefined" ? inactiveClients : [];
+%>
+
+<section class="section-header">
+  <div>
+    <p class="eyebrow">Client Intake</p>
+    <h2>Add a new client</h2>
+    <p>Save the client once and reuse their name and rate in the tutoring session form.</p>
+  </div>
+</section>
+
+<% if (typeof success !== "undefined" && success) { %>
+  <div class="alert success"><%= success %></div>
+<% } %>
+
+<% if (typeof error !== "undefined" && error) { %>
+  <div class="alert error"><%= error %></div>
+<% } %>
+
+<div class="content-grid two-column">
+  <section class="card">
+    <h3>New client</h3>
+    <form action="/clients" method="post" class="form-grid">
+      <label>
+        <span>Client name</span>
+        <input type="text" name="name" placeholder="Jane Smith" required />
+      </label>
+
+      <label>
+        <span>Hourly rate</span>
+        <div class="currency-input">
+          <span>$</span>
+          <input
+            type="number"
+            name="hourlyRate"
+            min="0"
+            step="0.01"
+            placeholder="75.00"
+            required
+          />
+        </div>
+      </label>
+
+      <button type="submit">Save client</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="stacked-header">
+      <h3>Active clients</h3>
+      <p><%= safeActiveClients.length %> active</p>
+    </div>
+
+    <% if (!safeActiveClients.length) { %>
+      <p class="empty-state">No clients yet. Add your first client to start logging sessions.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Hourly rate</th>
+              <th>Remove</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% safeActiveClients.forEach((client) => { %>
+              <tr>
+                <td><%= client.name %></td>
+                <td>$<%= Number(client.hourlyRate).toFixed(2) %></td>
+                <td>
+                  <form action="/clients/<%= client.id %>/archive" method="post" class="inline-action">
+                    <input type="hidden" name="active" value="0" />
+                    <button type="submit" class="secondary-button danger-button">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<section class="card">
+  <div class="stacked-header">
+    <h3>Inactive clients</h3>
+    <p>Removed from active forms but kept for past records</p>
+  </div>
+
+  <% if (!safeInactiveClients.length) { %>
+    <p class="empty-state">No inactive clients.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Hourly rate</th>
+            <th>Restore</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% safeInactiveClients.forEach((client) => { %>
+            <tr>
+              <td><%= client.name %></td>
+              <td>$<%= Number(client.hourlyRate).toFixed(2) %></td>
+              <td>
+                <form action="/clients/<%= client.id %>/archive" method="post" class="inline-action">
+                  <input type="hidden" name="active" value="1" />
+                  <button type="submit" class="secondary-button">Restore</button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<%- include("partials/footer") %>

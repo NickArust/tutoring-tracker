@@ -1,0 +1,107 @@
+<%- include("partials/header", { title: "Sessions", currentPath: "/sessions" }) %>
+
+<section class="section-header">
+  <div>
+    <p class="eyebrow">Sessions</p>
+    <h2>Review sessions and update payment status</h2>
+    <p>Use this page when someone pays later and you need to mark an existing session as paid.</p>
+  </div>
+
+  <form action="/sessions" method="get" class="inline-filter">
+    <label>
+      <span>Month</span>
+      <input type="month" name="month" value="<%= month %>" />
+    </label>
+    <label>
+      <span>Client</span>
+      <select name="clientId">
+        <option value="">All clients</option>
+        <% clients.forEach((client) => { %>
+          <option value="<%= client.id %>" <%= selectedClientId === client.id ? "selected" : "" %>>
+            <%= client.name %><%= client.active ? "" : " (inactive)" %>
+          </option>
+        <% }) %>
+      </select>
+    </label>
+    <label>
+      <span>Start date</span>
+      <input type="date" name="startDate" value="<%= startDate %>" />
+    </label>
+    <label>
+      <span>End date</span>
+      <input type="date" name="endDate" value="<%= endDate %>" />
+    </label>
+    <button type="submit">Apply filters</button>
+  </form>
+</section>
+
+<% if (typeof success !== "undefined" && success) { %>
+  <div class="alert success"><%= success %></div>
+<% } %>
+
+<% if (typeof error !== "undefined" && error) { %>
+  <div class="alert error"><%= error %></div>
+<% } %>
+
+<section class="card">
+  <div class="stacked-header">
+    <h3>Logged sessions</h3>
+    <p><%= sessions.length %> session<%= sessions.length === 1 ? "" : "s" %> in this view for <%= rangeLabel %></p>
+  </div>
+
+  <% if (!sessions.length) { %>
+    <p class="empty-state">No sessions found for the selected filters.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Client</th>
+            <th>Hours</th>
+            <th>Rate</th>
+            <th>Charged</th>
+            <th>Paid</th>
+            <th>Owed</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% sessions.forEach((session) => { %>
+            <tr>
+              <td><%= session.sessionDate %></td>
+              <td><%= session.clientName %></td>
+              <td><%= Number(session.hours).toFixed(2) %></td>
+              <td>$<%= Number(session.hourlyRate).toFixed(2) %></td>
+              <td>$<%= Number(session.amountCharged).toFixed(2) %></td>
+              <td>
+                <form action="/sessions/<%= session.id %>/payment" method="post" class="inline-action">
+                  <input type="hidden" name="paid" value="<%= session.paid ? 0 : 1 %>" />
+                  <input
+                    type="hidden"
+                    name="returnTo"
+                    value="/sessions?month=<%= month %><%= startDate ? `&startDate=${startDate}` : '' %><%= endDate ? `&endDate=${endDate}` : '' %><%= selectedClientId ? `&clientId=${selectedClientId}` : '' %>"
+                  />
+                  <button type="submit" class="status-button <%= session.paid ? 'is-paid' : 'is-unpaid' %>">
+                    <%= session.paid ? "Paid" : "Unpaid" %>
+                  </button>
+                </form>
+              </td>
+              <td>$<%= Number(session.amountOwed).toFixed(2) %></td>
+              <td>
+                <div class="row-actions">
+                  <a href="/sessions/<%= session.id %>/edit" class="text-link-button">Edit</a>
+                  <form action="/sessions/<%= session.id %>/delete" method="post" class="inline-action">
+                    <button type="submit" class="text-link-button danger-link-button">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<%- include("partials/footer") %>
