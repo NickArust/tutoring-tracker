@@ -1,5 +1,7 @@
 <%- include("partials/header", { title: "Dashboard", currentPath: "/dashboard" }) %>
 
+<% const unpaidCount = typeof unpaidClientSessionCount === "number" ? unpaidClientSessionCount : 0; %>
+
 <section class="section-header">
   <div>
     <p class="eyebrow">Dashboard</p>
@@ -33,10 +35,25 @@
     </label>
     <button type="submit">Apply filters</button>
   </form>
+
+  <div class="preset-row">
+    <% Object.values(dashboardPresets).forEach((preset) => { %>
+      <a
+        href="/dashboard?month=<%= preset.month %><%= preset.startDate ? `&startDate=${preset.startDate}` : '' %><%= preset.endDate ? `&endDate=${preset.endDate}` : '' %><%= selectedClient ? `&clientId=${selectedClient.id}` : '' %>"
+        class="text-link-button preset-button"
+      >
+        <%= preset.label %>
+      </a>
+    <% }) %>
+  </div>
 </section>
 
 <% if (typeof success !== "undefined" && success) { %>
   <div class="alert success"><%= success %></div>
+<% } %>
+
+<% if (typeof error !== "undefined" && error) { %>
+  <div class="alert error"><%= error %></div>
 <% } %>
 
 <section class="metric-grid">
@@ -51,22 +68,48 @@
     <span>Marked paid</span>
   </article>
   <article class="metric-card">
-    <p>Total outstanding</p>
+    <p>Outstanding in range</p>
     <h3>$<%= toMoney(summary.totalOutstanding) %></h3>
-    <span>Still owed</span>
+    <span>Still owed for <%= rangeLabel %></span>
   </article>
   <article class="metric-card">
     <p>Sessions logged</p>
     <h3><%= summary.sessionCount %></h3>
     <span>Within filter</span>
   </article>
+  <article class="metric-card">
+    <p>Total unpaid overall</p>
+    <h3>$<%= toMoney(allTimeOutstanding.totalOutstanding) %></h3>
+    <span>Across all saved sessions</span>
+  </article>
+</section>
+
+<section class="card">
+  <div class="stacked-header">
+    <h3>Outstanding now</h3>
+    <p>Clients with unpaid balances in the selected range, sorted from highest owed to lowest.</p>
+  </div>
+
+  <% if (!outstandingClients.length) { %>
+    <p class="empty-state">No one owes you money in the current view.</p>
+  <% } else { %>
+    <div class="debt-grid">
+      <% outstandingClients.forEach((client) => { %>
+        <a href="/dashboard?month=<%= month %><%= startDate ? `&startDate=${startDate}` : '' %><%= endDate ? `&endDate=${endDate}` : '' %>&clientId=<%= client.id %>" class="debt-card">
+          <span><%= client.name %></span>
+          <strong>$<%= toMoney(client.totalOwed) %></strong>
+          <small><%= client.sessionCount %> session<%= client.sessionCount === 1 ? '' : 's' %> in range</small>
+        </a>
+      <% }) %>
+    </div>
+  <% } %>
 </section>
 
 <div class="content-grid dashboard-layout">
   <section class="card">
     <div class="stacked-header">
       <h3>Balances by client</h3>
-      <p>Use this to see who owes you money this month.</p>
+      <p>Use this to see who owes you money in the selected range.</p>
     </div>
 
     <% if (!balances.length) { %>
@@ -110,9 +153,35 @@
         </p>
       </div>
       <% if (selectedClient) { %>
-        <div class="statement-total">
-          <span>Amount owed</span>
-          <strong>$<%= toMoney(selectedClientTotals.totalOwed) %></strong>
+        <div class="statement-header-actions">
+          <% if (unpaidCount > 0) { %>
+            <form action="/dashboard/mark-range-paid" method="post" class="bulk-payment-form">
+              <input type="hidden" name="month" value="<%= month %>" />
+              <input type="hidden" name="startDate" value="<%= startDate %>" />
+              <input type="hidden" name="endDate" value="<%= endDate %>" />
+              <input type="hidden" name="clientId" value="<%= selectedClient.id %>" />
+              <button type="submit" class="secondary-button bulk-payment-button">
+                Mark <%= unpaidCount %> unpaid session<%= unpaidCount === 1 ? '' : 's' %> paid
+              </button>
+            </form>
+          <% } %>
+          <button
+            type="button"
+            class="statement-sent-toggle"
+            data-statement-sent-toggle
+            data-storage-key="<%= `client-summary-sent:${selectedClient.id}:${startDate || 'month:' + month}:${endDate || 'month:' + month}` %>"
+            aria-pressed="false"
+          >
+            Mark as sent
+          </button>
+          <div class="statement-total">
+            <span class="statement-total__eyebrow">Client statement</span>
+            <strong class="statement-total__client"><%= selectedClient.name %></strong>
+            <div class="statement-total__amount">
+              <span>Amount owed</span>
+              <strong>$<%= toMoney(selectedClientTotals.totalOwed) %></strong>
+            </div>
+          </div>
         </div>
       <% } %>
     </div>
@@ -122,6 +191,33 @@
     <% } else if (!clientSessions.length) { %>
       <p class="empty-state">No sessions found for this client in the selected range.</p>
     <% } else { %>
+      <div class="statement-export-actions">
+        <div>
+          <strong>Export statement image</strong>
+          <p>Capture this client summary as a clean PNG for texting, email, or your records.</p>
+        </div>
+        <div class="statement-export-buttons">
+          <button
+            type="button"
+            class="secondary-button"
+            data-export-action="copy"
+            data-export-target="client-statement-export"
+            data-export-filename="<%= `${selectedClient.name}-${rangeLabel}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') %>.png"
+          >
+            Copy image
+          </button>
+          <button
+            type="button"
+            data-export-action="download"
+            data-export-target="client-statement-export"
+            data-export-filename="<%= `${selectedClient.name}-${rangeLabel}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') %>.png"
+          >
+            Download PNG
+          </button>
+        </div>
+      </div>
+      <p class="export-feedback" data-export-feedback aria-live="polite"></p>
+
       <div class="statement-summary">
         <div>
           <span>Total charged</span>
@@ -173,6 +269,327 @@
           </tbody>
         </table>
       </div>
+
+      <section class="statement-export-sheet" id="client-statement-export" aria-hidden="true">
+        <div class="statement-export-sheet__header">
+          <div>
+            <p class="eyebrow">Tutoring Tracker</p>
+            <h2><%= selectedClient.name %></h2>
+            <p class="statement-export-sheet__range">Statement for <%= rangeLabel %></p>
+          </div>
+          <div class="statement-export-sheet__badge">
+            <span>Monthly total owed</span>
+            <strong>$<%= toMoney(selectedClientTotals.totalOwed) %></strong>
+          </div>
+        </div>
+
+        <div class="statement-export-sheet__summary">
+          <div>
+            <span>Total charged</span>
+            <strong>$<%= toMoney(selectedClientTotals.totalCharged) %></strong>
+          </div>
+          <div>
+            <span>Sessions</span>
+            <strong><%= clientSessions.length %></strong>
+          </div>
+          <div>
+            <span>Total owed</span>
+            <strong>$<%= toMoney(selectedClientTotals.totalOwed) %></strong>
+          </div>
+        </div>
+
+        <table class="statement-export-sheet__table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Hours</th>
+              <th>Rate</th>
+              <th>Charged</th>
+              <th>Status</th>
+              <th>Owed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% clientSessions.forEach((session) => { %>
+              <tr>
+                <td><%= session.sessionDate %></td>
+                <td><%= Number(session.hours).toFixed(2) %></td>
+                <td>$<%= toMoney(session.hourlyRate) %></td>
+                <td>$<%= toMoney(session.amountCharged) %></td>
+                <td><%= session.paid ? "Paid" : "Unpaid" %></td>
+                <td>$<%= toMoney(session.amountOwed) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </section>
+
+      <script type="application/json" id="client-statement-export-data">
+        <%- JSON.stringify({
+          clientName: selectedClient.name,
+          rangeLabel,
+          totalCharged: toMoney(selectedClientTotals.totalCharged),
+          totalOwed: toMoney(selectedClientTotals.totalOwed),
+          sessionCount: clientSessions.length,
+          sessions: clientSessions.map((session) => ({
+            date: session.sessionDate,
+            hours: Number(session.hours).toFixed(2),
+            rate: toMoney(session.hourlyRate),
+            charged: toMoney(session.amountCharged),
+            status: session.paid ? "Paid" : "Unpaid",
+            owed: toMoney(session.amountOwed),
+          })),
+        }) %>
+      </script>
+
+      <script>
+        (() => {
+          const buttons = document.querySelectorAll("[data-export-action]");
+          if (!buttons.length) {
+            return;
+          }
+
+          const feedback = document.querySelector("[data-export-feedback]");
+          const exportDataNode = document.getElementById("client-statement-export-data");
+          const sentToggle = document.querySelector("[data-statement-sent-toggle]");
+
+          if (!exportDataNode) {
+            return;
+          }
+
+          const exportData = JSON.parse(exportDataNode.textContent);
+          const svgNamespace = "http://www.w3.org/2000/svg";
+
+          function setFeedback(message, isError = false) {
+            if (!feedback) {
+              return;
+            }
+
+            feedback.textContent = message;
+            feedback.dataset.state = isError ? "error" : "success";
+          }
+
+          function updateSentToggle(isSent) {
+            if (!sentToggle) {
+              return;
+            }
+
+            sentToggle.dataset.state = isSent ? "sent" : "unsent";
+            sentToggle.setAttribute("aria-pressed", isSent ? "true" : "false");
+            sentToggle.textContent = isSent ? "Sent" : "Mark as sent";
+          }
+
+          if (sentToggle) {
+            const storageKey = sentToggle.dataset.storageKey;
+            let isSent = false;
+
+            try {
+              isSent = Boolean(storageKey && window.localStorage.getItem(storageKey) === "true");
+            } catch (error) {
+              isSent = false;
+            }
+
+            updateSentToggle(isSent);
+
+            sentToggle.addEventListener("click", () => {
+              isSent = !isSent;
+              updateSentToggle(isSent);
+
+              try {
+                if (storageKey) {
+                  if (isSent) {
+                    window.localStorage.setItem(storageKey, "true");
+                  } else {
+                    window.localStorage.removeItem(storageKey);
+                  }
+                }
+              } catch (error) {
+                setFeedback("Could not save sent status in this browser.", true);
+              }
+            });
+          }
+
+          function escapeXml(value) {
+            return String(value)
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;")
+              .replace(/'/g, "&apos;");
+          }
+
+          function buildStatementSvg() {
+            const width = 1240;
+            const horizontalPadding = 56;
+            const topPadding = 52;
+            const rowHeight = 44;
+            const summaryTop = 170;
+            const summaryHeight = 96;
+            const tableTop = 304;
+            const headerHeight = 46;
+            const footerHeight = 34;
+            const sessionRows = exportData.sessions
+              .map((session, index) => {
+                const y = tableTop + headerHeight + index * rowHeight;
+                const isEven = index % 2 === 0;
+
+                return `
+                  <rect x="${horizontalPadding}" y="${y}" width="${width - horizontalPadding * 2}" height="${rowHeight}" fill="${isEven ? "#fffaf3" : "#ffffff"}" />
+                  <text x="78" y="${y + 28}" class="row-text">${escapeXml(session.date)}</text>
+                  <text x="292" y="${y + 28}" class="row-text">${escapeXml(session.hours)}</text>
+                  <text x="430" y="${y + 28}" class="row-text">$${escapeXml(session.rate)}</text>
+                  <text x="598" y="${y + 28}" class="row-text">$${escapeXml(session.charged)}</text>
+                  <text x="810" y="${y + 28}" class="row-text ${session.status === "Paid" ? "paid-text" : "unpaid-text"}">${escapeXml(session.status)}</text>
+                  <text x="1010" y="${y + 28}" class="row-text owed-text">$${escapeXml(session.owed)}</text>
+                  <line x1="${horizontalPadding}" y1="${y + rowHeight}" x2="${width - horizontalPadding}" y2="${y + rowHeight}" class="table-line" />
+                `;
+              })
+              .join("");
+
+            const tableHeight = headerHeight + exportData.sessions.length * rowHeight;
+            const height = tableTop + tableHeight + footerHeight;
+
+            return `
+              <svg xmlns="${svgNamespace}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Client statement">
+                <defs>
+                  <linearGradient id="pageGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fffdfa" />
+                    <stop offset="100%" stop-color="#f6ecdf" />
+                  </linearGradient>
+                  <radialGradient id="accentGlow" cx="1" cy="0" r="0.6">
+                    <stop offset="0%" stop-color="#c76b30" stop-opacity="0.2" />
+                    <stop offset="100%" stop-color="#c76b30" stop-opacity="0" />
+                  </radialGradient>
+                  <style>
+                    .label { fill: #8b4520; font: 700 15px Georgia, serif; letter-spacing: 2px; text-transform: uppercase; }
+                    .title { fill: #201a16; font: 700 42px Georgia, serif; }
+                    .subtitle { fill: #6e6259; font: 400 22px Georgia, serif; }
+                    .badge-label { fill: #ebc9af; font: 400 18px Georgia, serif; }
+                    .badge-value { fill: #fff8ef; font: 700 38px Georgia, serif; }
+                    .summary-label { fill: #6e6259; font: 400 18px Georgia, serif; }
+                    .summary-value { fill: #201a16; font: 700 34px Georgia, serif; }
+                    .table-header { fill: #8b4520; font: 700 17px Georgia, serif; }
+                    .row-text { fill: #201a16; font: 400 17px Georgia, serif; }
+                    .paid-text { fill: #1f6a36; }
+                    .unpaid-text { fill: #8d2b1c; }
+                    .owed-text { font-weight: 700; }
+                    .table-line { stroke: #dbcdb8; stroke-width: 1; }
+                  </style>
+                </defs>
+
+                <rect width="${width}" height="${height}" rx="32" fill="url(#pageGradient)" />
+                <circle cx="1110" cy="70" r="180" fill="url(#accentGlow)" />
+
+                <text x="${horizontalPadding}" y="${topPadding}" class="label">Tutoring Tracker</text>
+                <text x="${horizontalPadding}" y="${topPadding + 56}" class="title">${escapeXml(exportData.clientName)}</text>
+                <text x="${horizontalPadding}" y="${topPadding + 92}" class="subtitle">Statement for ${escapeXml(exportData.rangeLabel)}</text>
+
+                <rect x="894" y="40" width="290" height="110" rx="24" fill="#251a11" />
+                <text x="918" y="78" class="badge-label">Monthly total owed</text>
+                <text x="918" y="120" class="badge-value">$${escapeXml(exportData.totalOwed)}</text>
+
+                <rect x="${horizontalPadding}" y="${summaryTop}" width="350" height="${summaryHeight}" rx="20" fill="rgba(255,255,255,0.72)" stroke="rgba(107,85,60,0.12)" />
+                <rect x="445" y="${summaryTop}" width="350" height="${summaryHeight}" rx="20" fill="rgba(255,255,255,0.72)" stroke="rgba(107,85,60,0.12)" />
+                <rect x="834" y="${summaryTop}" width="350" height="${summaryHeight}" rx="20" fill="rgba(255,255,255,0.72)" stroke="rgba(107,85,60,0.12)" />
+
+                <text x="82" y="${summaryTop + 34}" class="summary-label">Total charged</text>
+                <text x="82" y="${summaryTop + 74}" class="summary-value">$${escapeXml(exportData.totalCharged)}</text>
+                <text x="470" y="${summaryTop + 34}" class="summary-label">Sessions</text>
+                <text x="470" y="${summaryTop + 74}" class="summary-value">${escapeXml(exportData.sessionCount)}</text>
+                <text x="860" y="${summaryTop + 34}" class="summary-label">Total owed</text>
+                <text x="860" y="${summaryTop + 74}" class="summary-value">$${escapeXml(exportData.totalOwed)}</text>
+
+                <rect x="${horizontalPadding}" y="${tableTop}" width="${width - horizontalPadding * 2}" height="${tableHeight}" rx="22" fill="rgba(255,255,255,0.88)" />
+                <rect x="${horizontalPadding}" y="${tableTop}" width="${width - horizontalPadding * 2}" height="${headerHeight}" rx="22" fill="rgba(37,26,17,0.06)" />
+                <text x="78" y="${tableTop + 29}" class="table-header">Date</text>
+                <text x="292" y="${tableTop + 29}" class="table-header">Hours</text>
+                <text x="430" y="${tableTop + 29}" class="table-header">Rate</text>
+                <text x="598" y="${tableTop + 29}" class="table-header">Charged</text>
+                <text x="810" y="${tableTop + 29}" class="table-header">Status</text>
+                <text x="1010" y="${tableTop + 29}" class="table-header">Owed</text>
+                <line x1="${horizontalPadding}" y1="${tableTop + headerHeight}" x2="${width - horizontalPadding}" y2="${tableTop + headerHeight}" class="table-line" />
+
+                ${sessionRows}
+              </svg>
+            `;
+          }
+
+          async function renderStatementToBlob() {
+            const svg = buildStatementSvg();
+            const width = 1240;
+            const height = 384 + exportData.sessions.length * 44;
+
+            const blob = await new Promise((resolve, reject) => {
+              const image = new Image();
+              const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+              image.onload = () => {
+                const canvas = document.createElement("canvas");
+                canvas.width = width * 2;
+                canvas.height = height * 2;
+                const context = canvas.getContext("2d");
+                context.scale(2, 2);
+                context.drawImage(image, 0, 0);
+                URL.revokeObjectURL(svgUrl);
+                canvas.toBlob((canvasBlob) => resolve(canvasBlob), "image/png");
+              };
+              image.onerror = () => {
+                URL.revokeObjectURL(svgUrl);
+                reject(new Error("Could not render the statement image."));
+              };
+
+              image.src = svgUrl;
+            });
+
+            if (!blob) {
+              throw new Error("Could not generate the image.");
+            }
+
+            return blob;
+          }
+
+          async function exportStatement(action, button) {
+            const originalLabel = button.textContent;
+            button.disabled = true;
+            button.textContent = action === "copy" ? "Copying..." : "Preparing...";
+            setFeedback("");
+
+            try {
+              const blob = await renderStatementToBlob();
+              const filename = button.dataset.exportFilename || "client-statement.png";
+
+              if (action === "copy") {
+                if (!navigator.clipboard || !window.ClipboardItem) {
+                  throw new Error("Clipboard image copy is not supported in this browser. Use Download PNG instead.");
+                }
+
+                await navigator.clipboard.write([
+                  new ClipboardItem({
+                    [blob.type]: blob,
+                  }),
+                ]);
+                setFeedback("Image copied to clipboard.");
+              } else {
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = filename;
+                link.click();
+                URL.revokeObjectURL(url);
+                setFeedback("PNG downloaded.");
+              }
+            } catch (error) {
+              setFeedback(error.message || "Export failed.", true);
+            } finally {
+              button.disabled = false;
+              button.textContent = originalLabel;
+            }
+          }
+
+          buttons.forEach((button) => {
+            button.addEventListener("click", () => exportStatement(button.dataset.exportAction, button));
+          });
+        })();
+      </script>
     <% } %>
   </section>
 </div>

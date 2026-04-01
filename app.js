@@ -61,6 +61,54 @@ function resolveDateRange(query) {
   };
 }
 
+function buildDashboardReturnPath({ month, startDate = "", endDate = "", clientId = null }) {
+  const params = new URLSearchParams({ month });
+
+  if (startDate) {
+    params.set("startDate", startDate);
+  }
+
+  if (endDate) {
+    params.set("endDate", endDate);
+  }
+
+  if (clientId) {
+    params.set("clientId", String(clientId));
+  }
+
+  return `/dashboard?${params.toString()}`;
+}
+
+function formatDateInput(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function buildDashboardPresets(now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const currentMonth = `${today.getFullYear()}-${`${today.getMonth() + 1}`.padStart(2, "0")}`;
+  const lastMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const lastMonth = `${lastMonthDate.getFullYear()}-${`${lastMonthDate.getMonth() + 1}`.padStart(2, "0")}`;
+  const last30Start = new Date(today);
+  last30Start.setDate(last30Start.getDate() - 29);
+
+  return {
+    thisMonth: { month: currentMonth, startDate: "", endDate: "", label: "This month" },
+    lastMonth: { month: lastMonth, startDate: "", endDate: "", label: "Last month" },
+    last30Days: {
+      month: currentMonth,
+      startDate: formatDateInput(last30Start),
+      endDate: formatDateInput(today),
+      label: "Last 30 days",
+    },
+    yearToDate: {
+      month: currentMonth,
+      startDate: `${today.getFullYear()}-01-01`,
+      endDate: formatDateInput(today),
+      label: "Year to date",
+    },
+  };
+}
+
 function shiftMonth(monthValue, offset) {
   const [year, month] = monthValue.split("-").map(Number);
   const date = new Date(year, month - 1 + offset, 1);
@@ -484,6 +532,56 @@ function createApp() {
     }
   });
 
+  app.post("/dashboard/mark-range-paid", async (req, res, next) => {
+    const clientId = Number.parseInt(req.body.clientId, 10);
+    const range = resolveDateRange(req.body);
+    const returnTo = buildDashboardReturnPath({
+      month: range.month,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      clientId,
+    });
+
+    if (!clientId) {
+      res.redirect(`${returnTo}&error=Choose+a+client+first.`);
+      return;
+    }
+
+    try {
+      const client = await get(
+        `SELECT id, name
+         FROM clients
+         WHERE id = ?`,
+        [clientId]
+      );
+
+      if (!client) {
+        res.redirect(`${returnTo}&error=Client+not+found.`);
+        return;
+      }
+
+      const result = await run(
+        `UPDATE sessions
+         SET paid = 1,
+             amount_owed = 0
+         WHERE client_id = ?
+           AND session_date BETWEEN ? AND ?
+           AND paid = 0`,
+        [clientId, range.start, range.end]
+      );
+
+      if (!result.changes) {
+        res.redirect(`${returnTo}&error=No+unpaid+sessions+found+in+this+range.`);
+        return;
+      }
+
+      const message = `${result.changes} session${result.changes === 1 ? "" : "s"} marked paid.`;
+      res.redirect(`${returnTo}&success=${encodeURIComponent(message)}`);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/sessions/:id/edit", async (req, res, next) => {
     const sessionId = Number.parseInt(req.params.id, 10);
     const clientId = Number.parseInt(req.body.clientId, 10);
@@ -578,6 +676,12 @@ function createApp() {
         [range.start, range.end]
       );
 
+      const allTimeOutstanding = await get(
+        `SELECT
+           COALESCE(SUM(amount_owed), 0) AS totalOutstanding
+         FROM sessions`
+      );
+
       const balances = await all(
         `SELECT
            c.id,
@@ -601,6 +705,11 @@ function createApp() {
          ORDER BY LOWER(c.name) ASC`,
         [range.start, range.end, range.start, range.end]
       );
+
+      const outstandingClients = balances
+        .filter((balance) => Number(balance.totalOwed) > 0)
+        .sort((left, right) => Number(right.totalOwed) - Number(left.totalOwed))
+        .slice(0, 8);
 
       let selectedClient = null;
       let clientSessions = [];
@@ -630,20 +739,26 @@ function createApp() {
         },
         { totalCharged: 0, totalOwed: 0 }
       );
+      const unpaidClientSessionCount = clientSessions.filter((session) => !session.paid).length;
 
       res.render("dashboard", {
+        allTimeOutstanding,
         balances,
         clients,
+        dashboardPresets: buildDashboardPresets(),
+        outstandingClients,
         success: req.query.success,
         month: range.month,
         rangeLabel: range.label,
         startDate: range.startDate,
         endDate: range.endDate,
+        error: req.query.error,
         selectedClient,
         selectedClientTotals,
         clientSessions,
         summary,
         toMoney,
+        unpaidClientSessionCount,
       });
     } catch (error) {
       next(error);
