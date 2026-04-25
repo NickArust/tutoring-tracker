@@ -33,10 +33,28 @@ function describeRange(start, end, month) {
   return month;
 }
 
+function isAllTimeFilterEnabled(value) {
+  return value === "1" || value === "true";
+}
+
 function resolveDateRange(query) {
   const monthInfo = monthBounds(query.month);
   const startDate = isValidDateInput(query.startDate) ? query.startDate : "";
   const endDate = isValidDateInput(query.endDate) ? query.endDate : "";
+  const allTime = isAllTimeFilterEnabled(query.allTime);
+
+  if (allTime) {
+    return {
+      month: monthInfo.month,
+      start: "0000-01-01",
+      end: "9999-12-31",
+      startDate: "",
+      endDate: "",
+      label: "all time",
+      usingCustomRange: false,
+      allTime: true,
+    };
+  }
 
   if (startDate && endDate && startDate <= endDate) {
     return {
@@ -47,6 +65,7 @@ function resolveDateRange(query) {
       endDate,
       label: describeRange(startDate, endDate, monthInfo.month),
       usingCustomRange: true,
+      allTime: false,
     };
   }
 
@@ -58,11 +77,16 @@ function resolveDateRange(query) {
     endDate: "",
     label: describeRange("", "", monthInfo.month),
     usingCustomRange: false,
+    allTime: false,
   };
 }
 
-function buildDashboardReturnPath({ month, startDate = "", endDate = "", clientId = null }) {
+function buildDashboardReturnPath({ month, startDate = "", endDate = "", clientId = null, allTime = false }) {
   const params = new URLSearchParams({ month });
+
+  if (allTime) {
+    params.set("allTime", "1");
+  }
 
   if (startDate) {
     params.set("startDate", startDate);
@@ -105,6 +129,13 @@ function buildDashboardPresets(now = new Date()) {
       startDate: `${today.getFullYear()}-01-01`,
       endDate: formatDateInput(today),
       label: "Year to date",
+    },
+    allTime: {
+      month: currentMonth,
+      startDate: "",
+      endDate: "",
+      allTime: true,
+      label: "All time",
     },
   };
 }
@@ -540,6 +571,7 @@ function createApp() {
       startDate: range.startDate,
       endDate: range.endDate,
       clientId,
+      allTime: range.allTime,
     });
 
     if (!clientId) {
@@ -669,8 +701,8 @@ function createApp() {
         `SELECT
            COALESCE(SUM(amount_charged), 0) AS totalCharged,
            COALESCE(SUM(amount_owed), 0) AS totalOutstanding,
-         COALESCE(SUM(CASE WHEN paid = 1 THEN amount_charged ELSE 0 END), 0) AS totalCollected,
-         COUNT(*) AS sessionCount
+           COALESCE(SUM(CASE WHEN paid = 1 THEN amount_charged ELSE 0 END), 0) AS totalCollected,
+           COALESCE(SUM(hours), 0) AS totalHours
        FROM sessions
        WHERE session_date BETWEEN ? AND ?`,
         [range.start, range.end]
@@ -689,7 +721,7 @@ function createApp() {
            c.active,
            COALESCE(SUM(s.amount_owed), 0) AS totalOwed,
            COALESCE(SUM(s.amount_charged), 0) AS totalCharged,
-           COUNT(s.id) AS sessionCount
+           COALESCE(SUM(s.hours), 0) AS totalHours
          FROM clients c
          LEFT JOIN sessions s
            ON s.client_id = c.id
@@ -733,11 +765,12 @@ function createApp() {
 
       const selectedClientTotals = clientSessions.reduce(
         (accumulator, session) => {
+          accumulator.totalHours += session.hours;
           accumulator.totalCharged += session.amountCharged;
           accumulator.totalOwed += session.amountOwed;
           return accumulator;
         },
-        { totalCharged: 0, totalOwed: 0 }
+        { totalHours: 0, totalCharged: 0, totalOwed: 0 }
       );
       const unpaidClientSessionCount = clientSessions.filter((session) => !session.paid).length;
 
@@ -750,6 +783,7 @@ function createApp() {
         success: req.query.success,
         month: range.month,
         rangeLabel: range.label,
+        allTime: range.allTime,
         startDate: range.startDate,
         endDate: range.endDate,
         error: req.query.error,

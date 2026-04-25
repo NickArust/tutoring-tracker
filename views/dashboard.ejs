@@ -10,6 +10,7 @@
   </div>
 
   <form action="/dashboard" method="get" class="inline-filter">
+    <input type="hidden" name="allTime" value="<%= allTime ? '1' : '0' %>" />
     <label>
       <span>Month</span>
       <input type="month" name="month" value="<%= month %>" />
@@ -39,7 +40,7 @@
   <div class="preset-row">
     <% Object.values(dashboardPresets).forEach((preset) => { %>
       <a
-        href="/dashboard?month=<%= preset.month %><%= preset.startDate ? `&startDate=${preset.startDate}` : '' %><%= preset.endDate ? `&endDate=${preset.endDate}` : '' %><%= selectedClient ? `&clientId=${selectedClient.id}` : '' %>"
+        href="/dashboard?month=<%= preset.month %><%= preset.allTime ? '&allTime=1' : '' %><%= preset.startDate ? `&startDate=${preset.startDate}` : '' %><%= preset.endDate ? `&endDate=${preset.endDate}` : '' %><%= selectedClient ? `&clientId=${selectedClient.id}` : '' %>"
         class="text-link-button preset-button"
       >
         <%= preset.label %>
@@ -73,8 +74,8 @@
     <span>Still owed for <%= rangeLabel %></span>
   </article>
   <article class="metric-card">
-    <p>Sessions logged</p>
-    <h3><%= summary.sessionCount %></h3>
+    <p>Total hours worked</p>
+    <h3><%= Number(summary.totalHours).toFixed(2) %></h3>
     <span>Within filter</span>
   </article>
   <article class="metric-card">
@@ -95,10 +96,10 @@
   <% } else { %>
     <div class="debt-grid">
       <% outstandingClients.forEach((client) => { %>
-        <a href="/dashboard?month=<%= month %><%= startDate ? `&startDate=${startDate}` : '' %><%= endDate ? `&endDate=${endDate}` : '' %>&clientId=<%= client.id %>" class="debt-card">
+        <a href="/dashboard?month=<%= month %><%= allTime ? '&allTime=1' : '' %><%= startDate ? `&startDate=${startDate}` : '' %><%= endDate ? `&endDate=${endDate}` : '' %>&clientId=<%= client.id %>" class="debt-card">
           <span><%= client.name %></span>
           <strong>$<%= toMoney(client.totalOwed) %></strong>
-          <small><%= client.sessionCount %> session<%= client.sessionCount === 1 ? '' : 's' %> in range</small>
+          <small><%= Number(client.totalHours).toFixed(2) %> hour<%= Number(client.totalHours) === 1 ? '' : 's' %> in range</small>
         </a>
       <% }) %>
     </div>
@@ -120,7 +121,7 @@
           <thead>
             <tr>
               <th>Client</th>
-              <th>Sessions</th>
+              <th>Hours</th>
               <th>Charged</th>
               <th>Owed</th>
             </tr>
@@ -129,7 +130,7 @@
             <% balances.forEach((balance) => { %>
               <tr class="<%= selectedClient && selectedClient.id === balance.id ? 'selected-row' : '' %>">
                 <td><%= balance.name %></td>
-                <td><%= balance.sessionCount %></td>
+                <td><%= Number(balance.totalHours).toFixed(2) %></td>
                 <td>$<%= toMoney(balance.totalCharged) %></td>
                 <td>$<%= toMoney(balance.totalOwed) %></td>
               </tr>
@@ -157,6 +158,7 @@
           <% if (unpaidCount > 0) { %>
             <form action="/dashboard/mark-range-paid" method="post" class="bulk-payment-form">
               <input type="hidden" name="month" value="<%= month %>" />
+              <input type="hidden" name="allTime" value="<%= allTime ? '1' : '0' %>" />
               <input type="hidden" name="startDate" value="<%= startDate %>" />
               <input type="hidden" name="endDate" value="<%= endDate %>" />
               <input type="hidden" name="clientId" value="<%= selectedClient.id %>" />
@@ -169,7 +171,7 @@
             type="button"
             class="statement-sent-toggle"
             data-statement-sent-toggle
-            data-storage-key="<%= `client-summary-sent:${selectedClient.id}:${startDate || 'month:' + month}:${endDate || 'month:' + month}` %>"
+            data-storage-key="<%= allTime ? `client-summary-sent:${selectedClient.id}:all-time` : `client-summary-sent:${selectedClient.id}:${startDate || 'month:' + month}:${endDate || 'month:' + month}` %>"
             aria-pressed="false"
           >
             Mark as sent
@@ -187,7 +189,7 @@
     </div>
 
     <% if (!selectedClient) { %>
-      <p class="empty-state">Pick a client to view their detailed sessions and monthly total.</p>
+      <p class="empty-state">Pick a client to view their detailed sessions and total for the selected range.</p>
     <% } else if (!clientSessions.length) { %>
       <p class="empty-state">No sessions found for this client in the selected range.</p>
     <% } else { %>
@@ -219,6 +221,10 @@
       <p class="export-feedback" data-export-feedback aria-live="polite"></p>
 
       <div class="statement-summary">
+        <div>
+          <span>Total hours</span>
+          <strong><%= Number(selectedClientTotals.totalHours).toFixed(2) %></strong>
+        </div>
         <div>
           <span>Total charged</span>
           <strong>$<%= toMoney(selectedClientTotals.totalCharged) %></strong>
@@ -256,7 +262,7 @@
                       <input
                       type="hidden"
                       name="returnTo"
-                      value="/dashboard?month=<%= month %><%= startDate ? `&startDate=${startDate}` : '' %><%= endDate ? `&endDate=${endDate}` : '' %>&clientId=<%= selectedClient.id %>"
+                      value="/dashboard?month=<%= month %><%= allTime ? '&allTime=1' : '' %><%= startDate ? `&startDate=${startDate}` : '' %><%= endDate ? `&endDate=${endDate}` : '' %>&clientId=<%= selectedClient.id %>"
                     />
                     <button type="submit" class="status-button <%= session.paid ? 'is-paid' : 'is-unpaid' %>">
                       <%= session.paid ? "Paid" : "Unpaid" %>
@@ -278,19 +284,19 @@
             <p class="statement-export-sheet__range">Statement for <%= rangeLabel %></p>
           </div>
           <div class="statement-export-sheet__badge">
-            <span>Monthly total owed</span>
+            <span>Total owed</span>
             <strong>$<%= toMoney(selectedClientTotals.totalOwed) %></strong>
           </div>
         </div>
 
         <div class="statement-export-sheet__summary">
           <div>
-            <span>Total charged</span>
-            <strong>$<%= toMoney(selectedClientTotals.totalCharged) %></strong>
+            <span>Total hours</span>
+            <strong><%= Number(selectedClientTotals.totalHours).toFixed(2) %></strong>
           </div>
           <div>
-            <span>Sessions</span>
-            <strong><%= clientSessions.length %></strong>
+            <span>Total charged</span>
+            <strong>$<%= toMoney(selectedClientTotals.totalCharged) %></strong>
           </div>
           <div>
             <span>Total owed</span>
@@ -328,9 +334,9 @@
         <%- JSON.stringify({
           clientName: selectedClient.name,
           rangeLabel,
+          totalHours: Number(selectedClientTotals.totalHours).toFixed(2),
           totalCharged: toMoney(selectedClientTotals.totalCharged),
           totalOwed: toMoney(selectedClientTotals.totalOwed),
-          sessionCount: clientSessions.length,
           sessions: clientSessions.map((session) => ({
             date: session.sessionDate,
             hours: Number(session.hours).toFixed(2),
@@ -485,17 +491,17 @@
                 <text x="${horizontalPadding}" y="${topPadding + 92}" class="subtitle">Statement for ${escapeXml(exportData.rangeLabel)}</text>
 
                 <rect x="894" y="40" width="290" height="110" rx="24" fill="#251a11" />
-                <text x="918" y="78" class="badge-label">Monthly total owed</text>
+                <text x="918" y="78" class="badge-label">Total owed</text>
                 <text x="918" y="120" class="badge-value">$${escapeXml(exportData.totalOwed)}</text>
 
                 <rect x="${horizontalPadding}" y="${summaryTop}" width="350" height="${summaryHeight}" rx="20" fill="rgba(255,255,255,0.72)" stroke="rgba(107,85,60,0.12)" />
                 <rect x="445" y="${summaryTop}" width="350" height="${summaryHeight}" rx="20" fill="rgba(255,255,255,0.72)" stroke="rgba(107,85,60,0.12)" />
                 <rect x="834" y="${summaryTop}" width="350" height="${summaryHeight}" rx="20" fill="rgba(255,255,255,0.72)" stroke="rgba(107,85,60,0.12)" />
 
-                <text x="82" y="${summaryTop + 34}" class="summary-label">Total charged</text>
-                <text x="82" y="${summaryTop + 74}" class="summary-value">$${escapeXml(exportData.totalCharged)}</text>
-                <text x="470" y="${summaryTop + 34}" class="summary-label">Sessions</text>
-                <text x="470" y="${summaryTop + 74}" class="summary-value">${escapeXml(exportData.sessionCount)}</text>
+                <text x="82" y="${summaryTop + 34}" class="summary-label">Total hours</text>
+                <text x="82" y="${summaryTop + 74}" class="summary-value">${escapeXml(exportData.totalHours)}</text>
+                <text x="470" y="${summaryTop + 34}" class="summary-label">Total charged</text>
+                <text x="470" y="${summaryTop + 74}" class="summary-value">$${escapeXml(exportData.totalCharged)}</text>
                 <text x="860" y="${summaryTop + 34}" class="summary-label">Total owed</text>
                 <text x="860" y="${summaryTop + 74}" class="summary-value">$${escapeXml(exportData.totalOwed)}</text>
 
